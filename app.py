@@ -1,24 +1,27 @@
 import os
-from flask import Flask,jsonify
-import pymysql
 import time
+from flask import Flask, jsonify
+import pymysql
 
+app = Flask(__name__)
 
-app=Flask(__name__)
+db_host = os.environ.get("DB_HOST", "localhost")
+db_user = os.environ.get("DB_USER", "root")
+db_password = os.environ.get("DB_PASSWORD", "password")
+db_name = os.environ.get("DB_NAME", "mydatabase")
 
-db_host = os.environ.get('DB_HOST', 'localhost')
-db_user = os.environ.get('DB_USER', 'root')
-db_password = os.environ.get('DB_PASSWORD', 'password')         
-db_name = os.environ.get('DB_NAME', 'mydatabase')
 
 def get_db_connection(retries: int = 5, delay: float = 2.0):
-    retries=5
-    while retries>0:
+    for attempt in range(1, retries + 1):
         try:
-            connection=pymysql.connect(host=db_host,user=db_user,password=db_password,database=db_name)
-            return connection
+            return pymysql.connect(
+                host=db_host,
+                user=db_user,
+                password=db_password,
+                database=db_name,
+                connect_timeout=3,
+            )
         except pymysql.MySQLError as exc:
-            attempt += 1
             app.logger.warning(
                 "MySQL connection attempt %d/%d failed: %s",
                 attempt,
@@ -29,6 +32,12 @@ def get_db_connection(retries: int = 5, delay: float = 2.0):
                 time.sleep(delay)
 
     return None
+
+
+@app.route("/")
+def index():
+    return "<h1>Flask + MySQL CI/CD App is running.</h1>", 200
+
 
 @app.route("/health")
 def health():
