@@ -19,10 +19,19 @@ jobs:
       - name: Start services with Docker Compose
         run: docker compose up -d --build
 
-      - name: Wait and test endpoint
+      - name: Wait for healthy app and DB check
         run: |
-          sleep 20
-          curl -f http://localhost:5001 || (docker compose logs && exit 1)
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:5001/health > /dev/null; then
+              echo "Health check passed."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed."
+          docker compose ps
+          docker compose logs
+          exit 1
 
       - name: Show logs on failure
         if: failure()
@@ -30,8 +39,8 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: docker compose down
-
+        run: docker compose down -v
+        
   publish-and-deploy:
     needs: build-and-test
     runs-on: ubuntu-latest
